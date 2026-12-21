@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My patient record | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     :root { color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #17283a; background: #f5f7fa; }
     * { box-sizing: border-box; }
@@ -41,6 +42,10 @@
     .pill { display: inline-block; background: #edf4fb; padding: 5px 10px; border-radius: 7px; font-weight: 650; }
     a:focus-visible { outline: 3px solid #e2a63c; outline-offset: 3px; }
     .actions { margin-top: 24px; }
+    .share-code { display: flex; justify-content: center; width: 240px; height: 240px; max-width: 100%; margin: 16px auto; background: white; }
+    .share-code img, .share-code canvas { width: 240px; height: 240px; max-width: 100%; }
+    .share-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .share-link { width: 100%; margin: 10px 0; overflow-wrap: anywhere; }
     [hidden] { display: none !important; }
     @media (max-width: 480px) {
       main { padding: 22px 14px 40px; }
@@ -76,6 +81,16 @@
           <div><dt>Birth date</dt><dd id="patient-birthdate">Not recorded</dd></div>
           <div><dt>Age</dt><dd id="patient-age">Not recorded</dd></div>
         </dl>
+      </section>
+
+      <section class="card" aria-labelledby="sharing-heading">
+        <h2 id="sharing-heading">Share at check-in</h2>
+        <p>This QR code opens the SMART patient portal sign-in page. It does <strong>not</strong> share your medical record with a clinic or hospital.</p>
+        <div id="share-qr" class="share-code" role="img" aria-label="QR code linking to the patient portal sign-in page"></div>
+        <label for="share-url"><strong>Portal sign-in link</strong></label>
+        <input id="share-url" class="share-link" type="url" readonly aria-label="Portal sign-in link">
+        <div class="share-actions"><button id="copy-share-link" type="button">Copy link</button><span id="copy-share-status" role="status" aria-live="polite"></span></div>
+        <p class="helper">For a real clinic handoff, use a separately authorized, access-controlled health-record sharing service. Never share a SMART access token or session URL.</p>
       </section>
 
       <section class="card" aria-labelledby="results-heading">
@@ -175,6 +190,7 @@
       document.getElementById("patient-gender").textContent = patient.gender || "Not recorded";
       document.getElementById("patient-birthdate").textContent = patient.birthDate || "Not recorded";
       document.getElementById("patient-age").textContent = formatAge(patient.birthDate);
+      showPortalQr();
     }
 
     // This requests Observation resources for the patient id supplied by SMART,
@@ -483,6 +499,40 @@
       if (!area) return;
       var query = type + " near " + area;
       window.open("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query), "_blank", "noopener,noreferrer");
+    });
+
+    // This renders a 240 by 240 QR for the portal sign-in URL (not the patient record).
+    // It reads no FHIR fields. The student should see a scannable portal entry link.
+    function showPortalQr() {
+      var url = new URL("./launch.html", window.location.href).href;
+      document.getElementById("share-url").value = url;
+      var holder = document.getElementById("share-qr");
+      holder.replaceChildren();
+      if (typeof QRCode === "undefined") {
+        holder.textContent = "QR unavailable. Copy the link instead.";
+        return;
+      }
+      new QRCode(holder, { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M });
+    }
+
+    // This copies the public portal entry URL only; it never reads patient data
+    // or authentication tokens. The student should see a confirmation message.
+    document.getElementById("copy-share-link").addEventListener("click", async function () {
+      var value = document.getElementById("share-url").value;
+      var message = document.getElementById("copy-share-status");
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(value);
+        } else {
+          var field = document.getElementById("share-url");
+          field.focus();
+          field.select();
+          if (!document.execCommand("copy")) throw new Error("Copy unsupported");
+        }
+        message.textContent = "Portal link copied.";
+      } catch (error) {
+        message.textContent = "Copy failed. Select the link above and copy it manually.";
+      }
     });
 
     // This signs out of the local SMART session and returns to the signed-out
