@@ -1,31 +1,48 @@
-# SMART Patient App
+# FHIRCode | SMART Patient App
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it.
+[Open the app](https://sdmcelveen.github.io/FHIRCode/) · [Start patient sign-in](https://sdmcelveen.github.io/FHIRCode/launch.html) · [Check hosting](https://sdmcelveen.github.io/FHIRCode/health.html)
 
-## Files
+FHIRCode lets a patient review recent results, medication requests, allergies, immunizations and insurance coverage before a visit. It runs in the browser and uses a standalone [SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html) to read one patient's record from the [SMART Health IT FHIR R4 sandbox](https://launch.smarthealthit.org/).
 
-| File | Purpose |
+**Use synthetic sandbox data only.** This demonstration is intended for evaluation and education.
+
+## Reviewer walkthrough
+
+1. Open the app and select **Sign in**. Follow the sandbox prompts to select a test patient and authorize access.
+2. On **My patient record**, check the name and birth date under **Patient identity**. Compare them with the patient you selected.
+3. Review **Recent results** and the history sections. Data varies by patient. If you see “This sandbox patient has no matching observations,” try another patient after signing out.
+4. Under **Share at check-in**, select **Copy link** or scan the QR code. Open the link in a private window to verify that it starts a new sign-in. It contains only the portal launch URL. It grants no access to the current record.
+5. Optionally, under **Find nearby care**, choose a care type and enter a sample ZIP code. **Find care** opens Google Maps in a new tab and sends the care type and location to Google. Keep patient details out of this field.
+6. Select **Sign out** to clear browser session storage and return to the welcome page.
+
+## SMART launch configuration
+
+| Setting | Value |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Shows an International Patient Summary and can create a SMART Health Link. |
-| `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
-| `health.html` | Static hosting smoke check. |
-| `.nojekyll` | Serves the files as-is on GitHub Pages. |
-| `README.md` | Publishing instructions and how to sign in. |
+| Launch mode | Standalone patient launch in a browser |
+| Launch URL | `https://sdmcelveen.github.io/FHIRCode/launch.html` |
+| OAuth redirect URI | `https://sdmcelveen.github.io/FHIRCode/index.html` |
+| Sandbox client ID | `my_web_app` |
+| Patient context and identity scopes | `launch/patient` `openid` `fhirUser` |
+| FHIR issuer | SMART Health IT R4 simulation URL generated in [launch.html](launch.html) |
 
-## Publish and verify
+The root [launch.html](launch.html) calls `FHIR.oauth2.authorize()`. The sandbox supplies the patient context. On return, [index.html](index.html) calls `FHIR.oauth2.ready()`, reads the selected patient with `client.patient.read()` and searches for related resources by patient ID. The app requests read-only FHIR access.
 
-1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
-2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save.
-3. After deployment, open `launch.html` and sign in as a patient. The app opens `index.html` and shows the summary sections. **Create health link** encrypts the summary, hosts it on the public [SHL demo API](https://api.vaxx.link), and shows a QR code you can scan right away.
-
-| Page | Default GitHub Pages URL |
+| Requested scope | What the patient sees |
 | --- | --- |
-| App, after sign-in | `https://<owner>.github.io/<repo>/` |
-| Health check | `https://<owner>.github.io/<repo>/health.html` |
-| Patient sign-in | `https://<owner>.github.io/<repo>/launch.html` |
+| `patient/Patient.read` | Name, gender, birth date and calculated age |
+| `patient/Observation.read` | Height, blood pressure, HDL and LDL cholesterol when available |
+| `patient/AllergyIntolerance.read` | Allergies and sensitivities |
+| `patient/Immunization.read` | Immunization history |
+| `patient/MedicationRequest.read` | Medication requests |
+| `patient/Coverage.read` | Insurance coverage |
 
-These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+Searches request 100 resources per page and follow up to 20 pages per resource type. The dashboard shows selected data and may omit parts of a large record. An empty section alone cannot establish that a patient has no relevant history.
 
-## Patient sign-in
+## Deployment and troubleshooting
 
-`launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The scope includes `patient/Patient.read` plus the summary resources (AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation). The sandbox does not implement `Patient/$summary`, so `index.html` assembles the [International Patient Summary](https://hl7.org/fhir/uv/ips/) in the browser. **Create health link** encrypts that document and hosts it on the public [SHL demo API](https://api.vaxx.link), then builds a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) you can scan in the [viewer](https://viewer.tcpdev.org/). [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+The app uses static HTML and JavaScript with no build step. It loads FHIR Client JS 3.0.1 and QRCode.js 1.0.0 from jsDelivr.
+
+- **GitHub Pages** — In **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/(root)`, then save. Keep `.nojekyll` in the repository root.
+- **Hosting check** — Open [health.html](https://sdmcelveen.github.io/FHIRCode/health.html) and look for **OK**. This checks static hosting only. Use the walkthrough to check authorization and FHIR retrieval.
+- **Sign-in problems** — Restart from the app's **Sign in** link. Use the root `launch.html` for this submission. The separate `launch/launch.html` patient picker requests different scopes and omits coverage. Never share an OAuth callback URL or access token.
