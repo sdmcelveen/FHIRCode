@@ -372,7 +372,9 @@
     // This checks the patient reference (Coverage uses beneficiary) against
     // client.patient.id. The student must not see another patient's resources.
     function belongsToPatient(resource, type, patientId) {
-      var reference = type === "Coverage" ? resource.beneficiary : resource.patient;
+      var reference = resource.patient;
+      if (type === "Observation" || type === "MedicationRequest") reference = resource.subject;
+      if (type === "Coverage") reference = resource.beneficiary;
       if (!reference || typeof reference.reference !== "string") return false;
       var value = reference.reference.split("?")[0].split("#")[0].replace(/\/$/, "");
       return value === "Patient/" + patientId || value.endsWith("/Patient/" + patientId);
